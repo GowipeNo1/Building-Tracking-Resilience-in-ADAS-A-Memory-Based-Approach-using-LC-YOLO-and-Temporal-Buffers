@@ -1,0 +1,8 @@
+numpy
+opencv-python
+pyyaml
+ultralytics
+torch
+torchvision
+scikit-learn
+scipy

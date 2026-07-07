@@ -1,20 +1,30 @@
-# ADAS Project Configuration - 2025 Standard
 system:
-  device: "cuda"
-  debug_mode: true
+  device: "cuda"          
+  debug_mode: true        
+  source_mode: "video"    
 
 camera:
-  source: 0
+  index: 0
+  video_path: "assets/samples/test_video.mp4" 
   width: 1280
   height: 720
   fps: 30
 
 models:
-  obj_model_path: "models/yolo11n.pt"
-  lane_model_path: "models/lane_v1.pt"
+  obj_model_path: "runs/ADAS_AllWeather_Production_v2/weights/best.pt" 
+  yolop_weights: "models/yolopv2.pt" # Unified multi-task weights
+  target_classes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  use_yolop: true # Toggle between standard YOLO and Panoptic YOLOP
+
+# ... (rest of your config above)
 
 thresholds:
-  conf_threshold: 0.45
-  iou_threshold: 0.50
+  conf_threshold: 0.25
   departure_pixel_limit: 60
-  ttc_danger_zone: 2.5
+  danger_zone_y: 0.8
+  collision_dist_threshold: 5.0 
+
+# ADD THIS SECTION:
+calibration:
+  focal_length: 950          
+  avg_car_height: 1.5

@@ -1,0 +1,30 @@
+# YOLOv8 Training Configuration for Indian Unstructured Traffic
+# Datasets: DriveIndia, IDD, IndiaScene365, DAWN
+
+path: ./data/indian_traffic  # dataset root dir
+train: train/images  
+val: val/images      
+
+# Model Configuration
+models:
+  obj_model_path: models/yolo11m-seg_idd.pt # Path for Kaggle-trained weights
+  target_classes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+
+# Classes based on the union of DriveIndia and IDD-Detection
+names:
+  0: Person
+  1: Rider
+  2: Motorcycle
+  3: Bicycle
+  4: Auto-rickshaw
+  5: Rickshaw
+  6: Car
+  7: Bus
+  8: Truck
+  9: Tractor
+  10: Animal
+  11: Traffic Sign
+  12: Traffic Light
+  13: Pothole
+  14: Speed Bump
+  15: Construction Barrier

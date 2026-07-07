@@ -1,0 +1,16 @@
+# DAWN (Detection in Adverse Weather Nature) Training Config
+# Path relative to the project root
+
+path: f:/Desktop/ADAS/data/DAWN.v1i.yolo26
+train: train/images
+val: valid/images
+
+# Classes from DAWN dataset
+names:
+  0: bicycle
+  1: bus
+  2: car
+  3: motorcycle
+  4: person
+  5: train
+  6: truck
