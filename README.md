@@ -1,111 +1,84 @@
-# Building Tracking Resilience in ADAS: A Memory-Based Approach
-### Resilient Autonomous Navigation using LC-YOLO & Temporal Buffers
+# Building Tracking Resilience in ADAS: A Memory-Based Approach using LC-YOLO and Temporal Buffers
 
-![ADAS HUD Banner](file:///C:/Users/Prabh/.gemini/antigravity/brain/73e9c85c-d26d-400b-80e0-ad2c6dc77549/adas_hud_banner_1778362203682.png)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![YOLOv26](https://img.shields.io/badge/Model-YOLO26-red.svg)](https://github.com/ultralytics/ultralytics)
-[![CUDA](https://img.shields.io/badge/Compute-CUDA_12.x-green.svg)](https://developer.nvidia.com/cuda-zone)
+A driver-assistance prototype in Python that keeps following a vehicle for a few frames after the detector loses it.
 
----
+A detector that looks at each frame on its own forgets a vehicle as soon as it's hidden by glare, another car or a dropped frame. This project keeps a short history for every tracked object and uses it to estimate where the object is until it's seen again.
 
-## 📌 Project Overview
-This repository hosts an advanced **Advanced Driver Assistance System (ADAS)** designed to solve the critical problem of **sensor dropout and tracking amnesia**. By integrating **LC-YOLO (Low-Complexity YOLO)** for real-time perception with a custom **Temporal History Buffer**, the system maintains "situational memory" even when obstacles are momentarily occluded or sensors fail.
+It accompanies a co-authored paper of the same name, accepted at ICICDA 2026. It runs on recorded video and has not been used in a vehicle.
 
-### The "Memory-Based" Edge
-Traditional ADAS systems process frames independently. This system utilizes a **Temporal Data Mesh** to track object centroids and lane geometry over time ($N=15$ frames), enabling:
-- **Occlusion Resilience**: Predicting paths through blind spots.
-- **Noise Filtering**: Eliminating jitter in lane detection and object bounding boxes.
-- **Predictive Braking**: Calculating Time-to-Collision (TTC) based on motion vectors rather than static distance.
+## How it works
 
----
+| Step | What happens | Code |
+|---|---|---|
+| 1. See | YOLO detects and tracks objects. OpenCV finds lane lines with colour filtering, Canny edges and a Hough transform. YOLOPv2 can be used instead for objects, lane masks and drivable area | `src/perception/` |
+| 2. Remember | Each track keeps its last 15 positions. If it disappears, a degree 2 polynomial fitted to them predicts the next position, for up to 5 frames | `src/temporal/temporal_engine.py`, `src/logic/path_predictor.py` |
+| 3. Warn | Time to collision is estimated from how fast an object's box grows, with warnings under 2.5 s and critical alerts under 1.2 s. Lane drift is flagged beyond 60 pixels from the lane centre | `src/planning/planning_core.py` |
+| 4. Show | Draws lanes, boxes, trails, a steering suggestion and a top-down view, and logs each warning | `src/main.py`, `src/logic/visualizer_3d.py` |
 
-## 🚀 Key Features: The 3-Layer Infrastructure
+Predicted objects are drawn in magenta and labelled `[PREDICTED]`. To test the memory, `main.py` regularly blacks out the lower right of the frame for about 50 frames.
 
-1.  🧠 **Layer 1: Perception Backbone**: High-frequency object detection utilizing **YOLOv11s**, optimized for the RTX 50-series and edge-grade hardware.
-2.  🧬 **Layer 2: Temporal Intelligence**: Our core IP. A recursive memory mesh that handles **dropout recovery** and **confidence persistence**, ensuring the system never "forgets" an object during sensor occlusion.
-3.  🛡️ **Layer 3: Planning & Safety**: Predictive governors including **Polynomial Path Fitting** and **Collision Prediction (FCW)** to provide stable, steering-ready telemetry.
+## Run it
 
----
+You need Python 3.10 or newer. An NVIDIA GPU is faster.
 
-## 📊 Technical Architecture
-
-### 1. Perception Layer (Backbone)
-Utilizes the **YOLOv11s** architecture for raw visual feature extraction.
-- **Latency**: < 12ms (Deterministic).
-- **Target Accuracy**: mAP@50 > 0.65 (Post-fine-tuning).
-
-### 2. Temporal Intelligence (Recursive Memory)
-Implements a weighted polynomial fit to maintain track state during detector "blind spots":
-$$P(t) = \sum_{i=0}^{n} \beta_i t^i + \epsilon$$
-This layer enables **Resilient Tracking**, allowing the system to predict and stabilize object trajectories even when visual input is temporarily lost.
-
-### 3. Planning & Control
-Safety-critical logic that translates temporal tracks into actionable safety alerts (FCW, LDW) and path continuity metrics.
-
----
-
-## 🛠 Installation & Usage
-
-### Prerequisites
-- Python 3.10+
-- NVIDIA GPU with CUDA 12.1+
-- OpenCV, Ultralytics, PyYAML
-
-### Setup
 ```bash
-# Clone the repository
-git clone https://github.com/Prabh/ADAS-Path-Prediction.git
-cd ADAS-Path-Prediction
-
-# Install dependencies
+git clone https://github.com/GowipeNo1/Building-Tracking-Resilience-in-ADAS-A-Memory-Based-Approach-using-LC-YOLO-and-Temporal-Buffers.git adas
+cd adas
 pip install -r requirements.txt
+```
 
-# Run the ADAS Core
+The default settings use weights that aren't in this repository. To run with the YOLO11n model that is included, change two lines in `configs/model_cfg.yaml`:
+
+```yaml
+models:
+  obj_model_path: "models/yolo11n.pt"
+  use_yolop: false
+```
+
+Then start it, and press `q` to stop:
+
+```bash
 python src/main.py
 ```
 
----
+The annotated video, warning log and screenshots are saved in `logs/`.
 
-## 📂 Repository Structure
+The sample video is an empty road, so it shows the lane features only. To see tracking and prediction, set `camera.video_path` to a video with traffic.
+
+## Known limits
+
+- The YOLOPv2 mode needs `models/yolopv2.pt` and the `models/YOLOPv2-main` source, which you add yourself. Its detections carry no track IDs, so the memory step works only in YOLO mode.
+- Object names follow the Indian traffic classes in `configs/indian_traffic.yaml`. The included YOLO11n model uses COCO classes, so its objects are tracked but shown with the wrong names.
+- Time to collision and distance are rough estimates from a single camera.
+
+## Training
+
+| Script | Use |
+|---|---|
+| `scripts/train_adas.py` | Trains YOLO11m with mosaic and mixup augmentation. Uses the DAWN bad-weather config by default |
+| `scripts/run_dawn_train.py` | Shortcut for the DAWN config |
+| `scripts/download_idd.py` | Downloads an Indian Driving Dataset version from Kaggle |
+| `scripts/train_idd_segmentation.py` | Trains a segmentation model on it. Windows only |
+| `scripts/calculate_accuracy.py` | Reports mAP, precision and recall for the latest trained model |
+
+Datasets aren't included. Set `path` in the config file to where yours is saved. The download and segmentation scripts also need `pip install kagglehub`.
+
+## Folders
+
 ```text
-├── src/
-│   ├── perception/    # YOLO detection & Lane analysis
-│   ├── logic/         # Safety algorithms (FCW, LDW)
-│   └── main.py        # System orchestrator & HUD
-├── configs/           # Model weights & threshold parameters
-├── assets/            # UI components and sample footage
-├── logs/              # Telemetry & incident screenshots
-└── docs/              # Research papers & Enhancement plans
+src/perception/   detection, lanes, top-down view
+src/temporal/     per-object memory
+src/logic/        path prediction and drawing
+src/planning/     warnings and steering suggestion
+configs/          model, camera and dataset settings
+scripts/          training and evaluation
+models/           YOLO11n weights
+assets/samples/   sample video
+logs/             warning log
 ```
 
----
+## License
 
-## 🏋️ Training with Indian Datasets
-To achieve high resilience on unstructured Indian roads and adverse weather, we provide a specialized training pipeline for the following datasets:
-
-1. **DriveIndia (TiHAN-IIT Hyderabad)**: 66,000+ images focusing on rain, fog, and potholes.
-2. **IndiaScene365**: Heterogeneous traffic (auto-rickshaws, cycles) in diverse weather.
-3. **DAWN**: Gold standard for adverse weather (Rain, Snow, Sand).
-4. **Indian Driving Dataset (IDD)**: Foundational urban/suburban road perception.
-
-### How to Train
-1. **DAWN Dataset**: Ready to train. Run:
-```bash
-python scripts/run_dawn_train.py
-```
-2. **Other Datasets**: Download (DriveIndia, IDD, etc.) and organize them into the `data/indian_traffic` directory, then use `scripts/train_adas.py` with the appropriate config.
-This script initializes the **LC-YOLO** backbone with heavy augmentations (`mosaic`, `mixup`) specifically tuned for the chaotic density of Indian traffic.
-
----
-
-## 🔮 Future Roadmap
-- [ ] **Transformer-based Prediction**: Replacing Polynomial Regression with Attention-based trajectory forecasting.
-- [ ] **Lidar Fusion**: Integrating point cloud data for 3D depth resilience.
-- [ ] **V2X Integration**: Supporting vehicle-to-everything communication protocols.
-
----
-
-## 📜 License
-Distributed under the Apache 2.0 License. See `LICENSE` for more information.
+Apache 2.0. See [LICENSE](LICENSE).
